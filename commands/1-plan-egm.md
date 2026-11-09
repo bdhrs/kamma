@@ -81,12 +81,14 @@ These are sanctioned adaptations, not drift. If you find yourself violating one,
 
 ### 1.2.4 Goldfish backends
 
-A Goldfish runs on the harness's native subagent tool, or on an external agent CLI the owner names (for example `pi -p --provider <name> --tools read --no-session`). Either way it must be read-only and start with no conversation context.
+A Goldfish runs on the harness's native subagent tool, or on an external agent CLI the owner names (for example `pi -p --mode json --provider deepseek --model deepseek-flash --thinking off --tools read -nc -ne -ns --no-session "<brief>" > egm/raw/<name>.jsonl`). Either way it must be read-only and start with no conversation context.
 
-1. **Smoke probe.** Before the first fan-out on a backend not yet used this session, run one Goldfish-shaped task that must use the read tool once: "read `<file>`, reply with its first line". Cap it at 3 minutes. A text-only ping is not enough: a ping can pass while every run that uses tools hangs. If the probe fails, go to the next backend.
-2. **Time cap.** Cap each Goldfish at 15 minutes unless the owner sets another limit. Prefer an output mode that shows progress (streaming or JSON events), so a hung run looks different from a slow one. A Goldfish that hits the cap counts as failed.
-3. **Fallback order.** The backend the owner named, then the harness's native subagents. If the owner named none, use the native subagents only.
-4. **Record every switch.** Write each probe failure, cap hit, and backend switch in the gate's `egm/` file (section 2.3) and in the final TL;DR (section 2.8).
+1. **Smoke probe.** Before the first fan-out on a backend not yet used this session, run one Goldfish-shaped task that must use the read tool once: "read `<file>`, reply with its first line". Run it in streaming mode (item 2). Cap it at 3 minutes. A text-only ping is not enough: a ping can pass while every run that uses tools hangs. If the probe fails, go to the next backend.
+2. **Always stream.** Run every external-CLI Goldfish, the probe included, in a streaming mode that writes one event per step (pi: `--mode json`). Save the events to `egm/raw/<name>.jsonl`. Never use a plain text mode: it prints nothing until the run ends, so a hung run looks the same as a slow one. Watch the file's line count and modification time. If the file stops growing for 5 minutes, the run is hung: stop it by its process id and count it as failed. Take the answer from the final event (pi: the text of the last assistant message in the `agent_end` event) and write it to `egm/raw/<name>.md`.
+3. **DeepSeek means the DeepSeek API.** When the owner asks for DeepSeek, use DeepSeek's own API (pi: `--provider deepseek`), never a copy of the model hosted by another provider such as Azure. A Goldfish on Azure's copy ran nine minutes with no output and almost no CPU (2026-11-09); the same probe on DeepSeek's API answered in 10 seconds.
+4. **Time cap.** Cap each Goldfish at 15 minutes unless the owner sets another limit. A Goldfish that hits the cap counts as failed.
+5. **Fallback order.** The backend the owner named, then the harness's native subagents. If the owner named none, use the native subagents only.
+6. **Record every switch.** Write each probe failure, cap hit, and backend switch in the gate's `egm/` file (section 2.3) and in the final TL;DR (section 2.8).
 
 ### 1.2.5 The Goldfish brief
 
