@@ -80,6 +80,7 @@ Read and follow `kamma/workflow.md` for the full task flow. It is the single sou
 - `/kamma:3-review` - Review the active thread or loop cycle
 - `/kamma:4-finalize` - Complete a thread or finished loop and handle cleanup
 - `/kamma:improve` - Sweep lessons across all repos and consolidate recurring mistakes into kamma framework improvements (run from anywhere; writes only to the kamma repo)
+- `/kamma:eval` - Run one real job through several Kamma methods in clean worktrees and compare the results (`collect <task id>` gathers them afterwards)
 - `/kamma` - Plan, implement, review, and finalize a thread in a single run (no prior setup required)
 - `/kamma:quick` - Same single run for a small change, with full review/commit/reflect rigor but no spec, plan, or thread directory
 

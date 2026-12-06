@@ -64,6 +64,7 @@ The sync tool copies the prompts to each supported AI tool's config directory. I
 | `/kamma:4-finalize` | Finish a reviewed thread or completed loop, update docs, and clean up |
 | `/kamma:handoff` | Save session context to the active thread so the next agent can resume |
 | `/kamma:improve` | Consolidate recurring lessons across repos into kamma framework improvements |
+| `/kamma:eval` | Run one real job through several Kamma methods in clean copies of the repo, then compare cost, time, correctness and checkability |
 
 
 ## Workflow
