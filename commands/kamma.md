@@ -280,8 +280,12 @@ Wait for the response.
 
 1. Extract the issue number.
 2. Summarize the fix in 2–4 sentences: what the issue was, what changed, how it was verified.
-3. Post the summary: `gh issue comment <number> --body "<summary>"`
-4. Close the issue: `gh issue close <number>`
+3. Tell the Claude Code spec gate that finalize is posting. The thread is already deleted, and with no thread the gate denies `gh` writes. Run it as its own command before the post, never chained with it, because the gate checks a command before it runs. Give it the issue number. The marker lasts 5 minutes, covers only the comment and the close on that issue, and does nothing where the hook is not installed:
+   ```bash
+   [ -f ~/.claude/hooks/kamma_gate.py ] && python3 ~/.claude/hooks/kamma_gate.py finalize-on <number> || true
+   ```
+4. Post the summary: `gh issue comment <number> --body "<summary>"`
+5. Close the issue: `gh issue close <number>`
 
 **Always suggest a commit message and description (do NOT run `git commit`):**
 - One concise commit message line in imperative mood, lowercase first word, under 72 characters. If a GitHub issue was referenced, include it: e.g., `fix: ensure consistent commit descriptions (closes #123)`

@@ -91,6 +91,13 @@ def make_thread(repo: Path, name: str, files: tuple[str, ...]) -> Path:
     return d
 
 
+@pytest.fixture
+def half_repo(repo: Path) -> Path:
+    """A repo whose only thread has spec.md and no plan.md: the case the gate enforces."""
+    make_thread(repo, "20260914_halfdone", ("spec.md",))
+    return repo
+
+
 def quick(repo: Path, subcommand: str) -> int:
     return subprocess.run([sys.executable, str(GATE), subcommand], cwd=repo).returncode
 
@@ -114,23 +121,234 @@ def test_shell_write_in_a_repo_without_kamma_is_untouched(tmp_path: Path) -> Non
     assert rc == 0
 
 
-# --- hole 1: an empty threads directory fails open -------------------------
+# --- an empty threads directory passes on purpose --------------------------
 
 
-def test_empty_threads_denies_a_write(repo: Path) -> None:
-    """Starting work with no thread at all is the case the gate is named for."""
+def test_empty_threads_lets_a_write_through(repo: Path) -> None:
+    """Finalize deletes the thread before it comments on and closes the issue.
+
+    A deny here would block Kamma's own finalize, so the gate leaves it alone.
+    """
     stdout, rc = run_gate(repo, "Write", {"file_path": str(repo / "src" / "app.py")})
     assert rc == 0
-    assert is_denied(stdout), "an empty threads directory must deny, not fail open"
+    assert stdout == ""
 
 
-def test_empty_threads_deny_message_names_both_escapes(repo: Path) -> None:
-    """The message is user-facing contract: it has to say how to get unblocked."""
-    stdout, _ = run_gate(repo, "Write", {"file_path": str(repo / "src" / "app.py")})
+@pytest.mark.parametrize(
+    "command", ["gh issue close 42", "gh issue comment 42 --body hi"]
+)
+def test_finalize_can_comment_and_close_after_the_thread_is_archived(
+    repo: Path, command: str
+) -> None:
+    """Finalize writes the marker first, so its own post and close still pass."""
+    assert quick(repo, "finalize-on") == 0
+    stdout, rc = run_gate(repo, "Bash", {"command": command})
+    assert rc == 0
+    assert stdout == ""
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh issue close 42",
+        "gh issue comment 42 --body hi",
+        "gh issue edit 42 --add-label bug",
+        "gh label delete old-label",
+        "gh api -X DELETE repos/owner/repo/labels/bug",
+    ],
+)
+def test_no_thread_and_no_finalize_marker_denies_a_shell_write(
+    repo: Path, command: str
+) -> None:
+    """The 2026-09-14 incident: many `gh` writes with no thread at all."""
+    stdout, rc = run_gate(repo, "Bash", {"command": command})
+    assert rc == 0
+    assert is_denied(stdout)
+
+
+def test_no_thread_deny_message_names_both_ways_out(repo: Path) -> None:
+    stdout, _ = run_gate(repo, "Bash", {"command": "gh issue close 42"})
     reason = deny_reason(stdout)
     assert "/kamma:1-plan" in reason
     assert "/kamma:quick" in reason
-    assert "kamma/" in reason
+
+
+def test_no_thread_still_lets_a_read_only_shell_command_through(repo: Path) -> None:
+    stdout, rc = run_gate(repo, "Bash", {"command": "gh issue list"})
+    assert rc == 0
+    assert stdout == ""
+
+
+def test_finalize_marker_expires_after_five_minutes(
+    repo: Path, isolated_home: Path
+) -> None:
+    assert quick(repo, "finalize-on") == 0
+    markers = list((isolated_home / ".cache" / "kamma").glob("finalize-*"))
+    assert len(markers) == 1
+    stdout, _ = run_gate(repo, "Bash", {"command": "gh issue close 42"})
+    assert not is_denied(stdout), (
+        "the fresh marker must allow it, or expiry proves nothing"
+    )
+    old = markers[0].stat().st_mtime - 301
+    os.utime(markers[0], (old, old))
+    stdout, _ = run_gate(repo, "Bash", {"command": "gh issue close 42"})
+    assert is_denied(stdout)
+
+
+def test_finalize_marker_belongs_to_one_session(repo: Path) -> None:
+    """Another agent in the same tree must not borrow this session's marker."""
+    assert quick(repo, "finalize-on") == 0
+    stdout, _ = run_gate(repo, "Bash", {"command": "gh issue close 42"})
+    assert not is_denied(stdout), "the owning session must be allowed"
+    stdout, _ = run_gate(
+        repo, "Bash", {"command": "gh issue close 42"}, session_id="other-session"
+    )
+    assert is_denied(stdout)
+
+
+def test_finalize_marker_without_a_session_id_is_repo_wide(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Known trade-off: a host that hides the session id gets a shared marker.
+
+    The quick marker works the same way. This test pins the behaviour so a change
+    to it is a decision, not an accident.
+    """
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID")
+    assert quick(repo, "finalize-on") == 0
+    stdout, _ = run_gate(
+        repo, "Bash", {"command": "gh issue close 42"}, session_id="any-session"
+    )
+    assert not is_denied(stdout)
+
+
+def finalize_on(repo: Path, number: str | None = None) -> int:
+    args = [sys.executable, str(GATE), "finalize-on"] + ([number] if number else [])
+    return subprocess.run(args, cwd=repo).returncode
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh issue close 42",
+        "gh issue comment 42 --body 'fixed; checked | passed && done'",
+        'gh issue comment 42 --body "line one\nline two"',
+        "gh issue comment 42 --body 'Fixed `parse()` and `$(not run)`'",
+    ],
+)
+def test_marker_with_a_number_allows_comment_and_close_on_that_issue(
+    repo: Path, command: str
+) -> None:
+    assert finalize_on(repo, "42") == 0
+    stdout, _ = run_gate(repo, "Bash", {"command": command})
+    assert not is_denied(stdout)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh issue close 43",
+        "gh issue delete 42",
+        "gh issue edit 42 --add-label x",
+        "gh label delete old-label",
+        "gh issue close 42 && gh issue delete 9",
+        "gh issue close 42; gh issue delete 9",
+        "gh issue close 42 | tee out.txt",
+        "gh issue close 42\ngh issue delete 9",
+        'gh issue comment 42 --body "$(gh issue delete 9)"',
+        'gh issue comment 42 --body "`gh issue delete 9`"',
+        "gh issue close 42 > out.txt",
+        "git push --force origin main",
+    ],
+)
+def test_marker_with_a_number_allows_nothing_else(repo: Path, command: str) -> None:
+    """The marker covers finalize's two commands on one issue, not every write."""
+    assert finalize_on(repo, "42") == 0
+    stdout, _ = run_gate(repo, "Bash", {"command": command})
+    assert is_denied(stdout)
+
+
+def test_marker_does_not_unlock_a_file_edit_in_a_half_made_thread(
+    half_repo: Path,
+) -> None:
+    assert finalize_on(half_repo, "42") == 0
+    stdout, _ = run_gate(half_repo, "Write", {"file_path": str(half_repo / "a.py")})
+    assert is_denied(stdout)
+
+
+def test_finalize_can_post_while_another_thread_is_half_made(half_repo: Path) -> None:
+    """A second session may be mid-plan. That must not block this finalize."""
+    assert finalize_on(half_repo, "42") == 0
+    stdout, _ = run_gate(half_repo, "Bash", {"command": "gh issue close 42"})
+    assert not is_denied(stdout)
+    stdout, _ = run_gate(half_repo, "Bash", {"command": "gh label delete old-label"})
+    assert is_denied(stdout)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh -R owner/repo issue close 42",
+        "gh --repo owner/repo issue close 42",
+        "gh --repo=owner/repo issue close 42",
+        "gh issue --repo owner/repo close 42",
+        "gh -R owner/repo label delete old-label",
+        "gh -R owner/repo pr merge 7",
+    ],
+)
+def test_a_gh_flag_before_the_subcommand_does_not_hide_a_write(
+    half_repo: Path, command: str
+) -> None:
+    stdout, _ = run_gate(half_repo, "Bash", {"command": command})
+    assert is_denied(stdout)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh issue list",
+        "gh -R owner/repo issue list --label close",
+        "gh issue view 42 --repo owner/repo",
+        "gh pr checkout 7",
+    ],
+)
+def test_a_gh_flag_does_not_make_a_read_look_like_a_write(
+    half_repo: Path, command: str
+) -> None:
+    stdout, _ = run_gate(half_repo, "Bash", {"command": command})
+    assert not is_denied(stdout)
+
+
+def test_kamma_without_a_threads_folder_is_gated_like_an_empty_one(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "kamma").mkdir()
+    stdout, _ = run_gate(tmp_path, "Bash", {"command": "gh issue close 42"})
+    assert is_denied(stdout)
+    stdout, _ = run_gate(tmp_path, "Write", {"file_path": str(tmp_path / "a.py")})
+    assert not is_denied(stdout)
+
+
+def test_finalize_on_says_so_when_it_cannot_write_the_marker(
+    repo: Path, tmp_path: Path
+) -> None:
+    not_a_folder = tmp_path / "file"
+    not_a_folder.write_text("x")
+    proc = subprocess.run(
+        [sys.executable, str(GATE), "finalize-on", "42"],
+        cwd=repo,
+        env={**os.environ, "HOME": str(not_a_folder)},
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0
+    assert "could not write the finalize marker" in proc.stderr
+
+
+def test_half_made_thread_deny_text_does_not_urge_deleting_it(repo: Path) -> None:
+    make_thread(repo, "20260914_halfdone", ("spec.md",))
+    stdout, _ = run_gate(repo, "Write", {"file_path": str(repo / "src" / "app.py")})
+    assert "delete the thread directory" not in deny_reason(stdout)
 
 
 def test_incomplete_thread_deny_message_names_the_thread(repo: Path) -> None:
@@ -155,10 +373,12 @@ def test_shell_write_command_is_denied(repo: Path) -> None:
 # --- paired allow cases ----------------------------------------------------
 
 
-def test_write_inside_kamma_is_allowed_when_threads_are_empty(repo: Path) -> None:
+def test_write_inside_kamma_is_allowed_when_the_thread_is_incomplete(
+    half_repo: Path,
+) -> None:
     """The gate must not deadlock: the agent has to be able to write the thread."""
-    target = repo / "kamma" / "threads" / "20260921_new" / "spec.md"
-    stdout, rc = run_gate(repo, "Write", {"file_path": str(target)})
+    target = half_repo / "kamma" / "threads" / "20260921_new" / "spec.md"
+    stdout, rc = run_gate(half_repo, "Write", {"file_path": str(target)})
     assert rc == 0
     assert stdout == "", "writing the thread that unblocks the gate must be allowed"
 
@@ -177,9 +397,9 @@ def test_shell_write_is_allowed_when_a_complete_thread_exists(repo: Path) -> Non
     assert stdout == ""
 
 
-def test_target_outside_the_repo_is_ignored(repo: Path, tmp_path: Path) -> None:
+def test_target_outside_the_repo_is_ignored(half_repo: Path, tmp_path: Path) -> None:
     outside = tmp_path / "somewhere-else.txt"
-    stdout, rc = run_gate(repo, "Write", {"file_path": str(outside)})
+    stdout, rc = run_gate(half_repo, "Write", {"file_path": str(outside)})
     assert rc == 0
     assert stdout == ""
 
@@ -187,24 +407,26 @@ def test_target_outside_the_repo_is_ignored(repo: Path, tmp_path: Path) -> None:
 # --- path handling ---------------------------------------------------------
 
 
-def test_a_relative_target_resolves_against_the_payload_cwd(repo: Path) -> None:
-    stdout, _ = run_gate(repo, "Write", {"file_path": "src/app.py"})
+def test_a_relative_target_resolves_against_the_payload_cwd(half_repo: Path) -> None:
+    stdout, _ = run_gate(half_repo, "Write", {"file_path": "src/app.py"})
     assert is_denied(stdout), "a relative path must be resolved, not skipped"
 
 
-def test_a_relative_target_inside_kamma_is_allowed(repo: Path) -> None:
-    stdout, _ = run_gate(repo, "Write", {"file_path": "kamma/threads/x/spec.md"})
+def test_a_relative_target_inside_kamma_is_allowed(half_repo: Path) -> None:
+    stdout, _ = run_gate(half_repo, "Write", {"file_path": "kamma/threads/x/spec.md"})
     assert stdout == ""
 
 
-def test_a_dotdot_escape_out_of_kamma_is_still_denied(repo: Path) -> None:
-    stdout, _ = run_gate(repo, "Write", {"file_path": "kamma/../src/app.py"})
+def test_a_dotdot_escape_out_of_kamma_is_still_denied(half_repo: Path) -> None:
+    stdout, _ = run_gate(half_repo, "Write", {"file_path": "kamma/../src/app.py"})
     assert is_denied(stdout), "a .. path must be judged on where it lands"
 
 
-def test_notebook_path_is_read_like_a_file_path(repo: Path) -> None:
+def test_notebook_path_is_read_like_a_file_path(half_repo: Path) -> None:
     stdout, _ = run_gate(
-        repo, "NotebookEdit", {"notebook_path": str(repo / "src" / "nb.ipynb")}
+        half_repo,
+        "NotebookEdit",
+        {"notebook_path": str(half_repo / "src" / "nb.ipynb")},
     )
     assert is_denied(stdout), "NotebookEdit is in the matcher and must be gated"
 
@@ -308,15 +530,15 @@ NOT_WATCHED = [
 
 
 @pytest.mark.parametrize("command", WATCHED)
-def test_watched_shell_commands_are_denied(repo: Path, command: str) -> None:
-    stdout, rc = run_gate(repo, "Bash", {"command": command})
+def test_watched_shell_commands_are_denied(half_repo: Path, command: str) -> None:
+    stdout, rc = run_gate(half_repo, "Bash", {"command": command})
     assert rc == 0
     assert is_denied(stdout), f"expected the gate to watch: {command}"
 
 
 @pytest.mark.parametrize("command", NOT_WATCHED)
-def test_read_only_shell_commands_are_ignored(repo: Path, command: str) -> None:
-    stdout, rc = run_gate(repo, "Bash", {"command": command})
+def test_read_only_shell_commands_are_ignored(half_repo: Path, command: str) -> None:
+    stdout, rc = run_gate(half_repo, "Bash", {"command": command})
     assert rc == 0
     assert stdout == "", f"the gate must stay silent on: {command}"
 
@@ -324,74 +546,82 @@ def test_read_only_shell_commands_are_ignored(repo: Path, command: str) -> None:
 # --- the /kamma:quick exemption --------------------------------------------
 
 
-def test_quick_marker_suppresses_the_deny(repo: Path) -> None:
-    assert quick(repo, "quick-on") == 0
+def test_quick_marker_suppresses_the_deny(half_repo: Path) -> None:
+    assert quick(half_repo, "quick-on") == 0
     try:
         stdout, rc = run_gate(
-            repo, "Write", {"file_path": str(repo / "src" / "app.py")}
+            half_repo, "Write", {"file_path": str(half_repo / "src" / "app.py")}
         )
         assert rc == 0
         assert stdout == "", "/kamma:quick is the no-spec path and is never gated"
-        stdout, _ = run_gate(repo, "Bash", {"command": "gh label delete old-label"})
+        stdout, _ = run_gate(
+            half_repo, "Bash", {"command": "gh label delete old-label"}
+        )
         assert stdout == "", "/kamma:quick is never gated for shell writes either"
     finally:
-        quick(repo, "quick-off")
+        quick(half_repo, "quick-off")
 
 
-def test_quick_off_restores_the_deny(repo: Path) -> None:
+def test_quick_off_restores_the_deny(half_repo: Path) -> None:
     try:
-        quick(repo, "quick-on")
-        quick(repo, "quick-off")
-        stdout, _ = run_gate(repo, "Write", {"file_path": str(repo / "src" / "app.py")})
+        quick(half_repo, "quick-on")
+        quick(half_repo, "quick-off")
+        stdout, _ = run_gate(
+            half_repo, "Write", {"file_path": str(half_repo / "src" / "app.py")}
+        )
         assert is_denied(stdout)
     finally:
-        quick(repo, "quick-off")
+        quick(half_repo, "quick-off")
 
 
-def test_quick_marker_does_not_leak_to_another_session(repo: Path) -> None:
+def test_quick_marker_does_not_leak_to_another_session(half_repo: Path) -> None:
     """Two agents share one tree. One session's quick run must not ungate the other."""
-    assert quick(repo, "quick-on") == 0
+    assert quick(half_repo, "quick-on") == 0
     try:
         stdout, _ = run_gate(
-            repo,
+            half_repo,
             "Write",
-            {"file_path": str(repo / "src" / "app.py")},
+            {"file_path": str(half_repo / "src" / "app.py")},
             session_id="a-different-session",
         )
         assert is_denied(stdout), (
             "the exemption must be scoped to the session that set it"
         )
     finally:
-        quick(repo, "quick-off")
+        quick(half_repo, "quick-off")
 
 
-def test_quick_on_from_a_subdirectory_still_marks_the_repo(repo: Path) -> None:
+def test_quick_on_from_a_subdirectory_still_marks_the_repo(half_repo: Path) -> None:
     """quick-on walks up to the repo root, so it cannot orphan its own marker."""
-    assert quick(repo / "src", "quick-on") == 0
+    assert quick(half_repo / "src", "quick-on") == 0
     try:
-        stdout, _ = run_gate(repo, "Write", {"file_path": str(repo / "src" / "app.py")})
+        stdout, _ = run_gate(
+            half_repo, "Write", {"file_path": str(half_repo / "src" / "app.py")}
+        )
         assert stdout == ""
     finally:
-        quick(repo / "src", "quick-off")
+        quick(half_repo / "src", "quick-off")
 
 
-def test_an_expired_quick_marker_does_not_suppress_the_deny(repo: Path) -> None:
-    assert quick(repo, "quick-on") == 0
+def test_an_expired_quick_marker_does_not_suppress_the_deny(half_repo: Path) -> None:
+    assert quick(half_repo, "quick-on") == 0
     try:
         sys.path.insert(0, str(REPO_ROOT / "hooks"))
         try:
             import kamma_gate
 
-            marker = kamma_gate.quick_marker_path(repo.resolve(), SESSION)
+            marker = kamma_gate.quick_marker_path(half_repo.resolve(), SESSION)
             assert marker.is_file()
             stale = marker.stat().st_mtime - (kamma_gate.QUICK_MARKER_TTL_SECONDS + 60)
             os.utime(marker, (stale, stale))
         finally:
             sys.path.pop(0)
-        stdout, _ = run_gate(repo, "Write", {"file_path": str(repo / "src" / "app.py")})
+        stdout, _ = run_gate(
+            half_repo, "Write", {"file_path": str(half_repo / "src" / "app.py")}
+        )
         assert is_denied(stdout), "an abandoned quick run must not disable the gate"
     finally:
-        quick(repo, "quick-off")
+        quick(half_repo, "quick-off")
 
 
 # --- the hook must never raise ---------------------------------------------
@@ -415,33 +645,33 @@ def test_malformed_input_exits_quietly(raw: str) -> None:
     assert stdout == ""
 
 
-def test_missing_tool_input_exits_quietly(repo: Path) -> None:
-    stdout, rc = run_gate_raw(json.dumps({"cwd": str(repo), "tool_name": "Write"}))
+def test_missing_tool_input_exits_quietly(half_repo: Path) -> None:
+    stdout, rc = run_gate_raw(json.dumps({"cwd": str(half_repo), "tool_name": "Write"}))
     assert rc == 0
     assert stdout == ""
 
 
-def test_bash_payload_with_no_command_exits_quietly(repo: Path) -> None:
-    stdout, rc = run_gate(repo, "Bash", {})
+def test_bash_payload_with_no_command_exits_quietly(half_repo: Path) -> None:
+    stdout, rc = run_gate(half_repo, "Bash", {})
     assert rc == 0
     assert stdout == ""
 
 
-def test_tool_input_of_the_wrong_type_exits_quietly(repo: Path) -> None:
+def test_tool_input_of_the_wrong_type_exits_quietly(half_repo: Path) -> None:
     stdout, rc = run_gate_raw(
-        json.dumps({"cwd": str(repo), "tool_name": "Bash", "tool_input": "oops"})
+        json.dumps({"cwd": str(half_repo), "tool_name": "Bash", "tool_input": "oops"})
     )
     assert rc == 0
     assert stdout == ""
 
 
-def test_a_huge_command_does_not_hang_the_gate(repo: Path) -> None:
+def test_a_huge_command_does_not_hang_the_gate(half_repo: Path) -> None:
     """The patterns must stay linear — a hook that hangs blocks the tool call."""
     import time
 
     command = "gh api graphql " + ("x" * 2_000_000)
     started = time.monotonic()
-    stdout, rc = run_gate(repo, "Bash", {"command": command})
+    stdout, rc = run_gate(half_repo, "Bash", {"command": command})
     assert time.monotonic() - started < 10
     assert rc == 0
     assert stdout == ""
@@ -475,14 +705,16 @@ HEREDOC_DENIED = [
 
 
 @pytest.mark.parametrize("command", HEREDOC_ALLOWED)
-def test_a_heredoc_body_is_not_scanned(repo: Path, command: str) -> None:
-    stdout, rc = run_gate(repo, "Bash", {"command": command})
+def test_a_heredoc_body_is_not_scanned(half_repo: Path, command: str) -> None:
+    stdout, rc = run_gate(half_repo, "Bash", {"command": command})
     assert rc == 0
     assert stdout == "", f"a heredoc body is data, not a command: {command!r}"
 
 
 @pytest.mark.parametrize("command", HEREDOC_DENIED)
-def test_commands_around_a_heredoc_are_still_scanned(repo: Path, command: str) -> None:
-    stdout, rc = run_gate(repo, "Bash", {"command": command})
+def test_commands_around_a_heredoc_are_still_scanned(
+    half_repo: Path, command: str
+) -> None:
+    stdout, rc = run_gate(half_repo, "Bash", {"command": command})
     assert rc == 0
     assert is_denied(stdout), f"expected the gate to watch: {command!r}"

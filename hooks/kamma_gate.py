@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -21,6 +22,11 @@ LOOP_MARKER = "> **Thread type:** Loop (standing thread)"
 # A /kamma:quick run marks itself here. The marker expires so an abandoned run
 # cannot leave the gate switched off forever.
 QUICK_MARKER_TTL_SECONDS = 4 * 60 * 60
+
+# Finalize deletes the thread and only then posts to GitHub. It writes this
+# marker first, so its own post and close pass. Five minutes is far longer than
+# those two commands need and short enough that a stray marker does not linger.
+FINALIZE_MARKER_TTL_SECONDS = 5 * 60
 
 # Used when the host exposes no session id to the shell.
 SHARED_SESSION_KEY = "shared"
@@ -50,8 +56,19 @@ _GH_WRITE_SUBCOMMANDS = (
 # Most patterns ignore case. The curl ones below must not: curl's `-f` is
 # --fail (read-only) while `-F` is --form (a write), and `-t` is a telnet
 # option while `-T` is --upload-file.
+# `gh -R owner/repo issue close 42` and `gh issue --repo owner/repo close 42` are
+# the same command as `gh issue close 42`. A flag, with or without a value, may
+# sit before the group or between the group and the verb.
+_GH_FLAGS = r"(?:\s+--?[\w-]+(?:[=\s]+[^\s-]\S*)?)*"
+
+
+def _gh_pattern(sub: str) -> str:
+    group_and_verb = sub.replace(r"\s+", _GH_FLAGS + r"\s+", 1)
+    return rf"\bgh{_GH_FLAGS}\s+{group_and_verb}\b"
+
+
 _CASE_INSENSITIVE_PATTERNS = (
-    *(rf"\bgh\s+{sub}\b" for sub in _GH_WRITE_SUBCOMMANDS),
+    *(_gh_pattern(sub) for sub in _GH_WRITE_SUBCOMMANDS),
     # `-X DELETE`, `-XDELETE` and `--method=POST` are all the same command.
     r"\bgh\s+api\b[^\n]*?(-X|--method)\s*=?\s*(POST|PATCH|PUT|DELETE)\b",
     r"\bgh\s+api\s+graphql\b[\s\S]*\bmutation\b",
@@ -195,13 +212,88 @@ def quick_marker_path(repo: Path, session_id: str) -> Path:
     return Path.home() / ".cache" / "kamma" / f"quick-{key}"
 
 
-def marker_is_live(marker: Path) -> bool:
+def marker_is_live(marker: Path, ttl: int = QUICK_MARKER_TTL_SECONDS) -> bool:
     try:
         if not marker.is_file():
             return False
-        return (time.time() - marker.stat().st_mtime) < QUICK_MARKER_TTL_SECONDS
+        return (time.time() - marker.stat().st_mtime) < ttl
     except Exception:
         return False
+
+
+def finalize_marker_path(repo: Path, session_id: str) -> Path:
+    """Marker for a finalize step that is about to post to GitHub.
+
+    Keyed by repo and session for the same reason as the quick marker: another
+    agent in the same tree must not borrow it.
+    """
+    key = hashlib.sha256(f"finalize:{repo}:{session_id}".encode()).hexdigest()[:32]
+    return Path.home() / ".cache" / "kamma" / f"finalize-{key}"
+
+
+def finalize_issue(repo: Path, session_id: str) -> str | None:
+    """The issue number a live finalize marker covers ("*" for any), else None."""
+    for sid in (session_id, SHARED_SESSION_KEY):
+        marker = finalize_marker_path(repo, sid) if sid else None
+        if marker and marker_is_live(marker, FINALIZE_MARKER_TTL_SECONDS):
+            try:
+                return marker.read_text(encoding="utf-8").strip() or "*"
+            except Exception:
+                return "*"
+    return None
+
+
+def _runs_a_second_command(command: str) -> bool:
+    """True for an unquoted newline, or `$(` or a backtick where the shell expands it.
+
+    Inside single quotes both are plain text, so a summary in single quotes may
+    hold markdown backticks. Inside double quotes the shell runs them.
+    """
+    quote = ""
+    escaped = False
+    for i, ch in enumerate(command):
+        if escaped:
+            escaped = False
+        elif ch == "\\" and quote != "'":
+            escaped = True
+        elif quote == "'":
+            if ch == "'":
+                quote = ""
+        elif ch == "`" or (ch == "$" and command[i + 1 : i + 2] == "("):
+            return True
+        elif quote == '"':
+            if ch == '"':
+                quote = ""
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "\n":
+            return True
+    return False
+
+
+def is_finalize_post(command: str, issue: str) -> bool:
+    """True for exactly `gh issue comment|close <number> ...` and nothing chained.
+
+    The marker exists so finalize can post and close after it deleted its thread.
+    It must not turn into a pass for every watched write, so anything that could
+    run a second command is refused: an unquoted `;`, `&`, `|`, `<`, `>` or
+    newline, and `$(` or a backtick outside single quotes.
+    """
+    if _runs_a_second_command(command):
+        return False
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return False
+    if len(tokens) < 4 or tokens[:2] != ["gh", "issue"]:
+        return False
+    if tokens[2] not in ("comment", "close") or not tokens[3].isdigit():
+        return False
+    if issue != "*" and tokens[3] != issue:
+        return False
+    return not any(set(t) <= set(";&|<>()") for t in tokens)
 
 
 def quick_mode_active(repo: Path, session_id: str) -> bool:
@@ -225,6 +317,20 @@ def quick_on() -> None:
         return
 
 
+def finalize_on() -> None:
+    issue = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2].isdigit() else "*"
+    try:
+        marker = finalize_marker_path(find_repo_root(Path.cwd()), shell_session_id())
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(issue + "\n", encoding="utf-8")
+    except Exception as exc:
+        # Without the marker finalize's own post is denied. Say why, once.
+        print(
+            f"kamma finalize-on: could not write the finalize marker: {exc}",
+            file=sys.stderr,
+        )
+
+
 def quick_off() -> None:
     try:
         repo = find_repo_root(Path.cwd())
@@ -244,7 +350,7 @@ def spec_gate() -> None:
 
     kamma_dir = repo / "kamma"
     threads_dir = kamma_dir / "threads"
-    if not kamma_dir.is_dir() or not threads_dir.is_dir():
+    if not kamma_dir.is_dir():
         return
 
     try:
@@ -292,16 +398,33 @@ def spec_gate() -> None:
             return
 
     try:
-        thread_dirs = [d for d in threads_dir.iterdir() if d.is_dir()]
+        thread_dirs = (
+            [d for d in threads_dir.iterdir() if d.is_dir()]
+            if threads_dir.is_dir()
+            else []
+        )
     except Exception:
         return
 
-    # No active thread at all means the work in front of the gate isn't part
-    # of a kamma thread's scope — nothing to gate against. The gate exists to
-    # stop a thread from proceeding without a spec/plan, not to force every
-    # write in a kamma-adopting repo through the thread workflow.
+    # Finalize deletes its thread and only then comments on and closes its
+    # issue, and a second half-made thread may exist beside it. Its marker covers
+    # those two commands on that one issue, and nothing else.
+    if tool_name == "Bash":
+        issue = finalize_issue(resolved_repo, payload.get("session_id") or "")
+        if issue and is_finalize_post(tool_input.get("command") or "", issue):
+            return
+
+    # No active thread at all means a file edit isn't part of a kamma thread's
+    # scope — nothing to gate against. A watched shell write is different: the
+    # 2026-09-14 incident changed 213 GitHub issues in exactly this state.
     if not thread_dirs:
-        return
+        if tool_name != "Bash":
+            return
+        deny(
+            "Kamma spec gate: this repo has no thread, and this shell command writes "
+            "to a live external system. Start a thread with /kamma:1-plan, or use "
+            "/kamma:quick for a small change, then run the command again."
+        )
 
     incomplete = []
     for d in thread_dirs:
@@ -315,8 +438,9 @@ def spec_gate() -> None:
     name, missing = incomplete[0]
     deny(
         f"Kamma spec gate: thread 'kamma/threads/{name}' is missing "
-        f"{', '.join(missing)}. Write the missing file(s) under kamma/threads/{name}/, "
-        f"or delete the thread directory if it was abandoned, to unblock editing. "
+        f"{', '.join(missing)}. Write the missing file(s) under kamma/threads/{name}/ "
+        f"to unblock editing. If the thread was abandoned, ask the user before "
+        f"deleting it: another session may be planning it right now. "
         f"Edits inside kamma/ are always allowed."
     )
 
@@ -403,6 +527,8 @@ def main() -> None:
             quick_on()
         elif cmd == "quick-off":
             quick_off()
+        elif cmd == "finalize-on":
+            finalize_on()
     except SystemExit:
         raise
     except Exception:

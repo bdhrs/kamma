@@ -19,6 +19,7 @@ them into whichever AI CLIs are present (Claude Code, Antigravity, Codex, Qwen, 
   It copies (never symlinks) and skips missing tools. It also *removes*: each
   target sweeps its own kamma files before writing, so a command deleted from
   `commands/` disappears on the next sync.
+- `scripts/prompt_lint.py` — the prompt-consistency lint run by the `prompt-lint` pre-commit hook.
 - `hooks/kamma_gate.py` — the Claude Code enforcement hooks. `sync.py` copies this
   in and merges two entries into Claude Code's `settings.json`. No other tool has
   an equivalent yet.
@@ -38,8 +39,10 @@ editing, propagate to installed tools:
 just sync            # uv run python scripts/sync.py
 ```
 
-There is no real test suite; verification is reading the prompts for consistency
-(section numbering, cross-references, no broken instructions). **Always verify
+The prompts have no test suite; verification is reading them for consistency
+(section numbering, cross-references, no broken instructions). The hook and the
+sync tool do have pytest tests (`just test`), and the prompt lint is
+`scripts/prompt_lint.py`. **Always verify
 that adding new sections or gated blocks doesn't break list numbering or internal
 heading references.**
 

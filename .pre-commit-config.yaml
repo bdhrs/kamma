@@ -19,3 +19,17 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+
+      - id: pytest
+        name: pytest
+        entry: uv run pytest
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      - id: prompt-lint
+        name: prompt lint
+        entry: python3 scripts/prompt_lint.py .
+        language: system
+        pass_filenames: false
+        always_run: true

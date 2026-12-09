@@ -119,9 +119,10 @@ uv tool install pre-commit
 pre-commit install
 ```
 
-The hooks run Ruff (lint + format) and Pyright on staged Python files. Both tools
-are pinned in the project's dev dependencies and run via `uv run`, so the same
-versions are used everywhere.
+The hooks run Ruff (lint + format) and Pyright on staged Python files, then the
+whole pytest suite and the prompt lint (`scripts/prompt_lint.py`) on every commit.
+The tools are pinned in the project's dev dependencies and run via `uv run`, so the
+same versions are used everywhere.
 
 ---
 

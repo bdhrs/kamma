@@ -33,7 +33,7 @@ If any Kamma files are missing, don't stop and don't run setup. Continue with wh
 
 `/kamma:quick` is self-contained. Use only the context and rules in this command plus what you discover from the repo.
 
-**Tell the spec gate this is a quick run.** Claude Code's `spec-gate` hook denies work in a repo that has no thread. `/kamma:quick` is the no-spec path by design, so it must switch the gate off for the length of the run. From the repo root:
+**Tell the spec gate this is a quick run.** Claude Code's `spec-gate` hook denies work while any thread in the repo is missing `spec.md` or `plan.md`. A quick run has no thread of its own to satisfy it, and `/kamma:quick` is the no-spec path by design, so it must switch the gate off for the length of the run. From the repo root:
 
 ```bash
 [ -f ~/.claude/hooks/kamma_gate.py ] && python3 ~/.claude/hooks/kamma_gate.py quick-on || true
