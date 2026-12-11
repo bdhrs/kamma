@@ -19,5 +19,6 @@ dev = [
 testpaths = ["tests"]
 
 [tool.pyright]
-# hooks/ is not a package; the tests import kamma_gate after a sys.path insert.
-extraPaths = ["hooks"]
+# hooks/ and scripts/ are not packages; the tests import kamma_gate and sync
+# after a sys.path insert.
+extraPaths = ["hooks", "scripts"]

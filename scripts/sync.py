@@ -161,7 +161,7 @@ def remove_matching(directory: Path, pattern: str) -> None:
 
     A target that only deletes a hand-written list of old filenames keeps
     serving any command deleted after that list was last edited — ``5-status``
-    stayed installed in four of the seven targets that way, long after its source
+    stayed installed in four of the then-seven targets that way, long after its source
     file was removed. Sweeping the namespace before writing makes
     a deletion in ``commands/`` propagate on the next sync without anyone having
     to remember. Callers pass a pattern narrow enough to spare files kamma does
@@ -462,6 +462,33 @@ def sync_pi(root: Path, commands: list[Command]) -> None:
             copy_tree_contents(TEMPLATES_DIR, step_dir / "templates")
 
 
+def sync_omp(root: Path, commands: list[Command]) -> None:
+    """Install Kamma into omp as skills only.
+
+    omp has no slash commands — its skills are the only delivery mechanism, so
+    each step ships as its own ``kamma-<step>`` skill next to the ``kamma``
+    work skill. Skills live in the shared agents directory (``~/.agents``),
+    which also holds the user's own skills: the sweep is prefix-scoped and
+    never touches anything outside the ``kamma`` namespace. A manual symlink
+    at ``skills/kamma`` is replaced by a real copy.
+    """
+    skills_root = root / "skills"
+
+    remove_if_exists(skills_root / "kamma")
+    remove_matching(skills_root, "kamma-*")
+
+    skill_target = skills_root / "kamma"
+    ensure_dir(skill_target)
+    shutil.copy2(SKILLS_DIR / "kamma" / "SKILL.md", skill_target / "SKILL.md")
+    for command in commands:
+        if command.base == "kamma":
+            continue
+        step_dir = skills_root / f"kamma-{command.base}"
+        write_text(step_dir / "SKILL.md", render_markdown_frontmatter(command))
+        if command.base == "0-setup":
+            copy_tree_contents(TEMPLATES_DIR, step_dir / "templates")
+
+
 def sync_kilo(root: Path, commands: list[Command]) -> None:
     skills_root = root / "skills"
     remove_matching(skills_root, "kamma-*")
@@ -511,6 +538,7 @@ def get_targets(create: bool) -> list[Target]:
             ),
             Target("Pi", unique_paths([home / ".pi" / "agent" for home in HOME_DIRS])),
             Target("Qwen Code", unique_paths([home / ".qwen" for home in HOME_DIRS])),
+            Target("omp", AGENTS_DIRS),
         ]
     else:
         return [
@@ -530,6 +558,7 @@ def get_targets(create: bool) -> list[Target]:
             Target("Kilo CLI", existing([home / ".kilocode" for home in HOME_DIRS])),
             Target("Pi", existing([home / ".pi" / "agent" for home in HOME_DIRS])),
             Target("Qwen Code", existing([home / ".qwen" for home in HOME_DIRS])),
+            Target("omp", existing(AGENTS_DIRS)),
         ]
 
 
@@ -541,12 +570,14 @@ SYNCERS = {
     "Kilo CLI": sync_kilo,
     "Pi": sync_pi,
     "Qwen Code": sync_qwen,
+    "omp": sync_omp,
 }
 
 
 COMMAND_PREFIX: dict[str, str] = {
     "Codex CLI": "$kamma",
     "Antigravity": "/kamma",
+    "omp": "kamma skills",
 }
 
 

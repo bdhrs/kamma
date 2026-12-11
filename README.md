@@ -4,7 +4,7 @@ A lightweight plan-do-review-finalize process for your CLI agents.
 
 ## Supported Tools
 
-Claude Code, Antigravity (IDE + `agy` CLI), OpenCode, Kilo Code, Codex CLI, Pi, Qwen Code
+Claude Code, Antigravity (IDE + `agy` CLI), OpenCode, Kilo Code, Codex CLI, Pi, Qwen Code, omp
 
 > **Gemini CLI** was removed — Google is sunsetting it for consumer tiers (free,
 > Google AI Pro/Ultra) on 18 June 2026 in favour of Antigravity; Standard and
