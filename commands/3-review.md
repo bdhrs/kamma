@@ -38,7 +38,7 @@ If the `spec.md` or `plan.md` contains the marker `> **Thread type:** Loop (stan
 ## 3.0 START THE REVIEW
 
 1. Announce that you're reviewing the selected thread.
-2. **Independence escalation:** if you are the same agent/session that did the implementation AND your CLI has a way to spawn an independent subagent with its own context (e.g. Claude Code's Agent/Task tool), use it now — spawn one with a zero-memory prompt covering Sections 4.0–6.0 (load thread context, review, write findings) for this thread, and have it report its findings back to you instead of writing `review.md` itself. Continue at Section 7.0 using those findings.
+2. **Independence escalation:** if you are the same agent/session that did the implementation AND your CLI has a way to spawn an independent subagent with its own context (e.g. Claude Code's Agent/Task tool), use it now — spawn one with a zero-memory prompt covering Sections 4.0–6.0 (load thread context, review, write findings) for this thread, and have it report its findings back to you instead of writing `review.md` itself. In omp, run it as a reviewer agent from the omp-subagents skill (`review-glm` or `review-deepseek` — model routes, billing and supervision live there, updated in one place); keep this section's zero-memory prompt and report format, not the skill's diff-review template. Continue at Section 7.0 using those findings.
 3. Otherwise (no subagent capability, or you're already a fresh session): note briefly if independence is reduced, and continue straight into Section 4.0 yourself. When the agent reviewing is the same session that did the implementation, the verdict must say so in plain words — never let a self-review read as if it were independent.
 
 ---
