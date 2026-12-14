@@ -83,6 +83,8 @@ Present a brief plain-language summary and wait for approval. No spec or plan fi
 
 > "Here's what I'll change for this. Please confirm before I start."
 >
+> **You asked:** R1 "…", R2 "…" — and any line I will not fully do, with why
+>
 > **What I'll do:**
 > - <change 1> — file(s) involved
 > - <change 2> — ...
@@ -111,7 +113,7 @@ Apply any changes and re-present until the user confirms. Then continue immediat
 2. For each item:
    - Mark it in progress on the to-do list before you begin.
    - Implement only the work that item requires.
-   - **DRIFT GATE — keep your stated approach in sync with reality.** The instant implementation diverges from what you presented at Stop 1 — a wrong assumption, a different approach, a different set of files, dropped or added work — update your to-do list immediately, and tell the user what changed and why. The same applies to any follow-up change the user requests mid-run: record it on the to-do list right away, not at wrap-up. Don't silently build something different from what was approved.
+   - **DRIFT GATE — keep your stated approach in sync with reality.** The instant implementation diverges from what you presented at Stop 1 — a wrong assumption, a different approach, a different set of files, dropped or added work — update your to-do list immediately, and tell the user what changed and why. The same applies to any follow-up change the user requests mid-run: record it on the to-do list right away, not at wrap-up. Don't silently build something different from what was approved. Quote a new ask from the user as the next request line. If it replaces one, note that on the to-do list as its `Answer`.
    - Run the verification specified in the item's `→ verify:` check.
    - If verification fails, try to fix the code up to 2 times — never the check itself (see the gate above). If still failing and the failure predates this change per the BASELINE GATE, note it as pre-existing and continue; if it doesn't predate this change, it's a regression this work caused and must be fixed.
    - Mark the item done only after it passes verification, or after the remaining issue has been recorded.
@@ -122,7 +124,7 @@ Apply any changes and re-present until the user confirms. Then continue immediat
 
 **Smoke gate:** before asking the user to test, run the project's full test suite (or, if none exists, a broad smoke check covering the affected areas) once — not just the per-item `→ verify:` checks. This catches pre-existing or cross-change bugs that no single check covers. Fix and re-run anything caused by this change; anything already noted at the BASELINE GATE stays pre-existing and gets reported, not silently fixed or weakened away. Note the command run, the result, and any pre-existing failures still outstanding.
 
-When all implementation work is done and locally verified, explain specifically how to test — what commands to run, what to click, what to observe, what the expected outcome is. Then ask:
+When all implementation work is done and locally verified, explain specifically how to test — what commands to run, what to click, what to observe, what the expected outcome is. Name the request lines only the user can try (their device or account), and any not fully done, for them to accept; only a reply that names a line counts for it. Write that reply under the line on the to-do list, as `Tested` when it works or `Answer` when they accept a gap. Then ask:
 
 > "Please test it using the steps above and let me know when you're done, or if you found any issues."
 
@@ -140,7 +142,7 @@ Wait for the response.
 
 **CRITICAL: Actually perform the review. Don't just assert it passed.** There is no `review.md` file in the quick flow — report findings directly to the user in your response.
 
-**Independence escalation:** in this single-run flow the reviewer is otherwise the implementer — if your CLI has a way to spawn an independent subagent with its own context (e.g. Claude Code's Agent/Task tool), use it now. Spawn one with a zero-memory prompt covering steps 1-5 below (inspect the diff and tests, check for dead code, check correctness/regression coverage, list findings with severity) for this change, and have it report findings back to you. Continue at step 6 using those findings. If no subagent capability is available, do steps 1-5 yourself.
+**Independence escalation:** in this single-run flow the reviewer is otherwise the implementer — if your CLI has a way to spawn an independent subagent with its own context (e.g. Claude Code's Agent/Task tool), use it now. Spawn one with a zero-memory prompt covering steps 1-5 below (inspect the diff and tests, check for dead code, check correctness/regression coverage, list findings with severity) for this change, and have it report findings back to you. Give it the request lines from Stop 1 and any added later, with the user's `Tested` and `Answer` replies. Continue at step 6 using those findings. If no subagent capability is available, do steps 1-5 yourself.
 
 1. Run `git diff` and read every changed file — evaluate each across five axes:
    1. **Correctness** — does it do what was approved, handle edge cases, cover error paths?
@@ -150,16 +152,16 @@ Wait for the response.
    5. **Performance** — N+1 queries, unbounded loops, missing pagination?
 2. Run the relevant test suite or verification commands and read the output. **Check the check, not just its result.** A green result is not evidence of full coverage — confirm it ran in the same mode/scope the real pipeline uses (a single-file check is not the project-wide one; a hand-written approximation of a rule is not the rule itself) and against enough of the real data to matter. If a claim is "verified manually", confirm what subset was actually exercised.
 3. Check for dead code introduced or orphaned by this change — unused functions, replaced components, unreferenced constants. List them explicitly as findings; do not delete without noting them.
-4. Confirm the change actually does what was approved at Stop 1, and that nothing outside the agreed scope was modified.
+4. Mark each request line from Stop 1 or added later met (tried and fully seen, or confirmed by the user), partly met (only read, or awaiting the user's device) or not met (missing, broken, narrowed or done only in part), and confirm nothing outside the agreed scope was modified.
 5. Consider regressions: could any change break existing behavior?
 6. For each finding, state severity, file and line, what's wrong, why it matters, and the recommended fix. Severity definitions:
-   - `blocking` — broken functionality, data loss, security hole. Must fix before finalizing.
+   - `blocking` — broken functionality, data loss, security hole, or a request line not met with no `Answer` accepting it. Must fix before finalizing; for a request line, build it or ask the user and record their answer.
    - `major` — significant correctness or architecture issue. Must fix before finalizing.
    - `minor` — worth fixing but not critical. Fix unless explicitly deferred.
    - `nit` — style or preference. May be skipped.
 7. After the review is done, run CodeRabbit review if available (`coderabbit review --agent`). Incorporate any findings. **Bound it — one attempt, one retry, then move on.** Run it in the foreground and wait for it to actually finish; don't end your turn early on a long-running review. If it errors, hangs, times out, or returns empty output, retry at most once — correcting the invocation for a known cause first if one applies (no configured remote → add `--base main --type uncommitted`; a commit landed mid-review → rerun with `--type committed`). If the retry also fails or a repo has no commits to review at all, stop trying: report CodeRabbit as unavailable and proceed on the agent review's findings alone. Never let an external tool's failure stall this change.
 8. Fix any blocking or major findings immediately. Re-run verification after each fix. Repeat until none remain.
-9. Report the review outcome to the user concisely: files changed, findings (or "No findings"), fixes applied, test evidence with what each check actually covered, what's not verified (state this even when there are no findings), and a verdict (PASSED | BLOCKED).
+9. Report the review outcome to the user concisely: request lines partly or not met first, then files changed, findings (or "No findings"), fixes applied, test evidence with what each check actually covered, what's not verified (state this even when there are no findings), and a verdict (PASSED | BLOCKED).
 
 ### 5.2 Finalize
 

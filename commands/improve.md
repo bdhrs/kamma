@@ -15,7 +15,7 @@ TO-DO LIST: Keep a running to-do list for this command. Add work before you star
 
 ### 1.1 Boundaries (read before doing anything)
 - **Run anywhere, write only inside the kamma source repo.** Reading roams the whole machine; the ONLY files you may modify are the kamma framework files and the backlog `kamma/improve.md`, both under the located kamma repo.
-- **Never** edit agent files (`AGENTS.md` / `CLAUDE.md`, local or global) — finalize owns those. **Never** edit any other repo. **Never** run git that writes — no commit, push, or add. (Read-only `git log` for the Phase 5 staleness check is fine.)
+- **Never** edit agent files (`AGENTS.md` / `CLAUDE.md`, local or global) — finalize owns those. **Never** edit any other repo. **Never** run git that writes — no commit, push, or add. (Read-only git commands are fine.)
 - **Question Tool Rule:** every question to the user goes through a native question tool (`AskUserQuestion` first, then `request_user_input`). Fall back to plain chat only if the tool call actually fails.
 
 ---

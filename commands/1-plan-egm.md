@@ -155,7 +155,7 @@ The plan's `## Model Strategy` table (section 2.6) is always generated — say s
 
 ### 2.3 Goldfish Gate 1 — Stress-Test the Idea
 
-**Before the fan-out:** check `kamma/threads/` for name collisions, generate the thread ID (`YYYYMMDD_shortname`), and create `kamma/threads/<thread_id>/egm/`. Write `egm/brief.md` with the request, the facts you verified, and the anchored hypothesis. The directory appears before `spec.md` and `plan.md` on purpose: the Claude Code spec gate treats a thread without both files as in progress and blocks edits outside `kamma/` until they land or the directory is deleted. If this run aborts early, that is the honest state to leave behind. Run the section 1.2.4 smoke probe if the backend is new.
+**Before the fan-out:** check `kamma/threads/` for name collisions, generate the thread ID (`YYYYMMDD_shortname`), and create `kamma/threads/<thread_id>/egm/`. Write `egm/brief.md` with the request (a `## Request` section, the user's words verbatim), the facts you verified, and the anchored hypothesis. The directory appears before `spec.md` and `plan.md` on purpose: the Claude Code spec gate treats a thread without both files as in progress and blocks edits outside `kamma/` until they land or the directory is deleted. If this run aborts early, that is the honest state to leave behind. Run the section 1.2.4 smoke probe if the backend is new.
 
 1. **Spawn one Goldfish per lens, in parallel — six reviewers.** Each uses the section 1.2.5 brief with its lens as the task. Each is read-only and sees only the request, the anchored hypothesis, the repo, and its lens brief. The Contrarian / YAGNI Goldfish gets the request and the hypothesis only. The others may also get the verified-facts list from `egm/brief.md`, labelled "claims to re-check, not facts":
 
@@ -185,6 +185,7 @@ The plan's `## Model Strategy` table (section 2.6) is always generated — say s
 
 2. Draft `spec.md` with these sections:
    - Overview
+   - Request lines — after Overview, the user's asks quoted word for word, numbered R1, R2, … (leave out instructions about running the session). Never narrow or drop one yourself: ask, and add the reply under it as `Answer (user, <date>): "…"`. Never edit a line; append later asks, and add an `Answer` under any line a later ask replaces. Split them from the user's words in the `## Request` section of `egm/brief.md`.
    - What it should do
    - Assumptions & uncertainties (what you're assuming, what you couldn't verify, what might be wrong — include the accepted Gate-1 findings here, labelled as such)
    - Constraints (if any)
@@ -203,7 +204,7 @@ The plan's `## Model Strategy` table (section 2.6) is always generated — say s
 The artifact EGM exists to attack is the design document itself; this gate is its kamma form.
 
 1. **Spawn two fresh Goldfish in parallel**, each using the section 1.2.5 brief with its question as the task. Each is read-only and is given only the `spec.md` path, the repo path, and its brief. Each reads the spec **and every file the spec references**:
-   - **Comprehension reviewer** (naive reader) — restate the spec in your own words, then flag every point where your restatement stalls, diverges, or has to guess: unstated assumptions, undefined terms, internal contradictions, requirements a fresh implementer could not satisfy from this text alone.
+   - **Comprehension reviewer** (naive reader) — restate the spec in your own words, then flag every point where your restatement stalls, diverges, or has to guess: unstated assumptions, undefined terms, internal contradictions, requirements a fresh implementer could not satisfy from this text alone. Also check each request line against the spec: flag any the spec drops, narrows or contradicts without an `Answer` under it that accepts the change.
    - **Design critic** — attack the design: decisions presented as facts, alternatives never weighed, unhandled failure modes and boundary/error behavior, and anything an implementer would later have to invent because the spec was silent.
 
 2. Findings come back with severity (Blocker/Major/Nit). Deduplicate, then classify Accept / Reject / Escalate exactly as in Gate 1. Write `egm/gate2.md` in the same form.

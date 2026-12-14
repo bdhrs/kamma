@@ -66,6 +66,7 @@ Infer the thread type (feature, bug, chore, refactor) from the description. Don'
 
 4. Generate `spec.md` with these sections:
    - Overview
+   - Request lines — after Overview, the user's asks quoted word for word, numbered R1, R2, … (leave out instructions about running the session). Never narrow or drop one yourself: ask, and add the reply under it as `Answer (user, <date>): "…"`. Never edit a line; append later asks, and add an `Answer` under any line a later ask replaces.
    - What it should do
    - Assumptions & uncertainties (what you're assuming, what you couldn't verify, what might be wrong)
    - Constraints
@@ -141,7 +142,7 @@ Apply any changes and re-present until the user confirms. Then continue immediat
 ## 4.0 IMPLEMENT THE THREAD
 **Run autonomously. Don't stop for phase checkpoints or mid-task confirmations.**
 
-**SHARED TREE GATE — assume another agent is editing this repo right now.** Kamma threads and other agent sessions routinely share one working tree. Re-read a file from disk immediately before editing it; an earlier read in this session may already be stale. If a tool reports a file was "modified, either by the user or by a linter" and its content is your *pre-edit* version, treat that as a rollback, not a hiccup: audit every file you have touched, because such sweeps land unevenly and leave a tree that looks plausible. Never stage, revert, or clean by directory or wildcard — no `git add <dir>`, no whole-tree `checkout`/`reset`/`stash`. `git stash` on a shared tree has twice destroyed a parallel session's uncommitted work; use `git worktree` if you need a clean tree. Uncommitted work is not safe to leave sitting while other sessions run, so when a phase's work is finished and verified, tell the user it is ready to commit rather than batching everything to the end — you may not run git yourself.
+**SHARED TREE GATE — assume another agent is editing this repo right now.** Kamma threads and other agent sessions routinely share one working tree. Re-read a file from disk immediately before editing it; an earlier read in this session may already be stale. If a tool reports a file was "modified, either by the user or by a linter" and its content is your *pre-edit* version, treat that as a rollback, not a hiccup: audit every file you have touched, because such sweeps land unevenly and leave a tree that looks plausible. Never stage, revert, or clean by directory or wildcard — no `git add <dir>`, no whole-tree `checkout`/`reset`/`stash`. `git stash` on a shared tree has twice destroyed a parallel session's uncommitted work; use `git worktree` if you need a clean tree. Uncommitted work is not safe to leave sitting while other sessions run, so when a phase's work is finished and verified, tell the user it is ready to commit rather than batching everything to the end — you may not commit it yourself; read-only git commands are fine.
 
 **BASELINE GATE — know what was already broken before you touch anything.** Before the first task, run the project's fast check or a quick smoke pass (not the full suite yet) and note any failures that are genuinely pre-existing — do this by reading, not by destructively resetting the shared tree (the SHARED TREE GATE above covers why). A pre-existing failure is not this thread's to fix; log it as `PRE-EXISTING — NOT CAUSED BY THIS THREAD: <check> — <failure>` and move on, the same way `NOTICED — NOT TOUCHING` works below. Never assume a red result belongs to "someone else's dirty file" without checking `git log`/`git blame` first — it may have been red on the main branch all along.
 
@@ -155,7 +156,7 @@ Apply any changes and re-present until the user confirms. Then continue immediat
    - **Tier tag (informational):** When starting a phase, read its tier tag from the plan header and mention it in one line — e.g. "Phase N is marked Fast (workhorse-safe) to run on Sonnet/Flash" or "Phase N is marked Pro". This is information for the user, never a stop: do not refuse work, do not write a handoff, do not ask the user to switch models mid-run.
    - Change `[ ]` to `[~]` before you begin.
    - Implement only the work required for that item.
-   - **DRIFT GATE — keep `spec.md` and `plan.md` in sync with reality, always.** The instant implementation diverges from `spec.md` or `plan.md` — a wrong assumption, a different approach, a different set of files, reordered or dropped tasks — update the relevant file immediately, before continuing. The same applies to any follow-up change the user requests mid-thread (a new requirement, a tweak, a scope addition): record it in `spec.md`/`plan.md` right away, not at wrap-up. Never leave `plan.md` with `[x]` tasks that no longer match what was built. Don't wait for review, or for the user to ask twice.
+   - **DRIFT GATE — keep `spec.md` and `plan.md` in sync with reality, always.** The instant implementation diverges from `spec.md` or `plan.md` — a wrong assumption, a different approach, a different set of files, reordered or dropped tasks — update the relevant file immediately, before continuing. The same applies to any follow-up change the user requests mid-thread (a new requirement, a tweak, a scope addition): record it in `spec.md`/`plan.md` right away, not at wrap-up. Never leave `plan.md` with `[x]` tasks that no longer match what was built. Don't wait for review, or for the user to ask twice. Never edit request lines; append a new ask from the user as the next quoted line. If it replaces a line, add an `Answer` under that line.
    - Run the verification specified in the task's `→ verify:` line.
    - If verification fails, try to fix the code up to 2 times — never the check itself (see the gate above). If still failing and the failure predates this thread per the BASELINE GATE, note it as pre-existing and continue; if it doesn't predate this thread, it's a regression this task caused and must be fixed before the task can be marked done.
    - Change `[~]` to `[x]` only after the item passes verification, or after the remaining issue has been recorded.
@@ -167,7 +168,7 @@ Apply any changes and re-present until the user confirms. Then continue immediat
 
 **Smoke gate:** before asking the user to test, run the project's full test suite (or, if none exists, a broad smoke check covering the affected areas) once — not just the per-task `→ verify:` lines. This catches pre-existing or cross-task bugs that no single task's verify line covers. Fix and re-run anything caused by this thread's changes; anything already noted at the BASELINE GATE stays pre-existing and gets reported, not silently fixed or weakened away. Note the command run, the result, and any pre-existing failures still outstanding.
 
-When all implementation work is done and locally verified, explain specifically how to test — what commands to run, what to click, what to observe, what the expected outcome is. Then ask:
+When all implementation work is done and locally verified, explain specifically how to test — what commands to run, what to click, what to observe, what the expected outcome is. Name the request lines only the user can try (their device or account), and any not fully done, for them to accept; only a reply that names a line counts for it. Write that reply under the line in `spec.md`: `Tested (user, <date>): "…"` when it works, or `Answer (user, <date>): "…"` when they accept a gap. Then ask:
 
 > "Please test it using the steps above and let me know when you're done, or if you found any issues."
 
@@ -197,14 +198,14 @@ Wait for the response.
 3. Run the relevant test suite or verification commands and read the output. **Check the check, not just its result.** A green result is not evidence of full coverage — confirm it ran in the same mode/scope the real pipeline uses (a single-file check is not the project-wide one; a hand-written approximation of a rule is not the rule itself) and against enough of the real data to matter. If a claim is "verified manually", confirm what subset was actually exercised — a manual pass that happens to skip the only affected rows is not a pass.
 4. Check for dead code introduced or orphaned by this thread — unused functions, replaced components, unreferenced constants. List them explicitly as findings; do not delete without noting them.
 5. For each of the following, read the relevant code and report what you found — don't skip any:
-   - **Spec coverage:** Does every requirement in `spec.md` have a corresponding implementation?
+   - **Request and spec coverage:** mark each request line in `spec.md` met (tried with the repo's own tools and fully seen, or confirmed in a `Tested` line under it), partly met (only read, stub-accepted, or awaiting the user's device) or not met (missing, broken, narrowed or done only in part). No request lines (older thread): say so under Not Verified; never add them now.
    - **Plan completion:** Is every task in `plan.md` marked done and actually implemented?
    - **Code correctness:** Are there logic errors, missing cases, or broken assumptions?
    - **Architecture decisions:** Were the decisions recorded in `plan.md` actually followed? If any were deviated from, is the deviation noted?
    - **Test coverage:** Do the tests verify the key behaviors in the spec?
    - **Regressions:** Could any change break existing behavior?
 6. For each finding, state severity, file and line, what's wrong, why it matters, and the recommended fix. Severity definitions:
-   - `blocking` — broken functionality, data loss, security hole. Must fix before finalizing.
+   - `blocking` — broken functionality, data loss, security hole, or a request line not met with no `Answer` accepting it. Must fix before finalizing; for a request line, build it or ask the user and record their answer.
    - `major` — significant correctness or architecture issue. Must fix before finalizing.
    - `minor` — worth fixing but not critical. Fix unless explicitly deferred.
    - `nit` — style or preference. May be skipped.
@@ -238,6 +239,7 @@ Wait for the response.
 
    ## Not Verified
    - <anything skipped, approximated instead of run for real, or only spot-checked — even when there are no findings; or "Nothing outstanding" if genuinely full coverage>
+   - <R<n> partly or not met: why, who must try it>
 
    ## Verdict
    PASSED | BLOCKED
@@ -257,7 +259,7 @@ Wait for the response.
 4. Copy `kamma/threads/<thread_id>/` to `kamma/archive/<thread_id>/`. If that path exists, pick a unique variant. Never create an `archive/` directory under `kamma/threads/` — that path is reserved for live threads.
 5. Delete `kamma/threads/<thread_id>/` and all its contents.
 6. If `kamma/threads.md` exists, delete it — legacy file.
-7. Announce that the thread is complete.
+7. Announce that the thread is complete, naming first every request line partly or not met.
 
 ### 5.3 GitHub Issue and Commit
 
@@ -270,6 +272,7 @@ Wait for the response.
    - IP addresses, except loopback and documentation ranges.
    - Home-folder paths that contain a user name, and internal host names or URLs.
    - Real names of private people, and personal conversations (pasted chat, email, or session transcripts, including quotes in `lessons.md` and handoff notes).
+   - Quoted request lines and their `Answer` and `Tested` lines are expected content; inside them, flag the other kinds listed here and any personal details (health, family, private life).
    - Content copied from `.env` or `.ini` files, and any other private data.
    - Example values such as `user@example.com` or `127.0.0.1` are fine.
 3. Never print a matched value. Locate matches with `rg -l` or `rg -c`, read the line yourself, and report only the file, the line number, and the kind of data.

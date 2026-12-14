@@ -61,7 +61,7 @@ command listed in a doc but absent from the code reads as real to everyone after
 - `AGENTS.md` is the tracked master agent file. `CLAUDE.md`, `GEMINI.md`, and `QWEN.md`
   at the repo root are gitignored symlinks pointing here.
 - This repo dogfoods Kamma; the working `kamma/` directory is gitignored.
-- Don't commit, push, or run git unless explicitly asked.
+- Don't commit, push, or run any git command that changes the repo unless explicitly asked; read-only git commands are fine.
 
 ## Before opening an issue or PR against this repo
 

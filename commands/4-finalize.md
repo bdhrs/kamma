@@ -39,11 +39,11 @@ Verify `kamma/project.md`, `kamma/tech.md`, and `kamma/workflow.md` exist. If an
 
 1. Verify that `kamma/threads/<thread_id>/review.md` exists and has a `PASSED` verdict. If not, explain that review hasn't cleared, point to `/kamma:3-review`, and continue only with non-blocking cleanup.
 
-2. Read the detailed content from `review.md` — specifically the Files Changed, Findings, Fixes Applied, and Test Evidence sections. Use this context (along with `spec.md`) to build the wrap-up summary instead of re-running checks or relying only on the spec.
+2. Read the detailed content from `review.md` — specifically the Files Changed, Findings, Fixes Applied, Test Evidence, and Not Verified sections. Use this context (along with `spec.md`) to build the wrap-up summary instead of re-running checks or relying only on the spec.
 
 3. Announce that the thread is complete.
 
-4. Summarize: thread objective, files changed, findings and fixes (from review.md), test evidence, and final verdict.
+4. Summarize: first every request line partly or not met (from Not Verified), then thread objective, files changed, findings and fixes (from review.md), test evidence, and final verdict.
 
 ---
 
@@ -79,6 +79,7 @@ Verify `kamma/project.md`, `kamma/tech.md`, and `kamma/workflow.md` exist. If an
    - IP addresses, except loopback and documentation ranges.
    - Home-folder paths that contain a user name, and internal host names or URLs.
    - Real names of private people, and personal conversations (pasted chat, email, or session transcripts, including quotes in `lessons.md` and handoff notes).
+   - Quoted request lines and their `Answer` and `Tested` lines are expected content; inside them, flag the other kinds listed here and any personal details (health, family, private life).
    - Content copied from `.env` or `.ini` files, and any other private data.
    - Example values such as `user@example.com` or `127.0.0.1` are fine.
 3. Never print a matched value. Locate matches with `rg -l` or `rg -c`, read the line yourself, and report only the file, the line number, and the kind of data.

@@ -78,7 +78,7 @@ If the `spec.md` or `plan.md` contains the marker `> **Thread type:** Loop (stan
 **Go deeper than a quick diff scan.**
 
 1. **Required methods** — perform and report on each:
-   - Spec review against `spec.md`
+   - Request and spec review against `spec.md`: mark each request line met (tried with the repo's own tools and fully seen, or confirmed in a `Tested` line under it), partly met (only read, stub-accepted, or awaiting the user's device) or not met (missing, broken, narrowed or done only in part). No request lines (older thread): say so under Not Verified; never add them now.
    - Plan review against `plan.md` — including whether architecture decisions were followed. If any were deviated from, is the deviation noted?
    - Diff review of changed files
    - Test and verification review
@@ -104,7 +104,7 @@ If the `spec.md` or `plan.md` contains the marker `> **Thread type:** Loop (stan
 **Findings first, then summary.**
 
 Severity definitions:
-- `blocking` — broken functionality, data loss, security hole. Must fix before finalizing.
+- `blocking` — broken functionality, data loss, security hole, or a request line not met with no `Answer` accepting it. Must fix before finalizing; for a request line, build it or ask the user and record their answer.
 - `major` — significant correctness or architecture issue. Must fix before finalizing.
 - `minor` — worth fixing but not critical. Fix unless explicitly deferred.
 - `nit` — style or preference. May be skipped.
@@ -167,6 +167,7 @@ Or: "No findings."
 
 ## Not Verified
 - <anything skipped, approximated instead of run for real, or only spot-checked — even when there are no findings; or "Nothing outstanding" if genuinely full coverage>
+- <R<n> partly or not met: why, who must try it>
 
 ## Verdict
 PASSED | BLOCKED

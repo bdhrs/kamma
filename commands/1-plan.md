@@ -57,6 +57,7 @@ TO-DO LIST: Keep a running to-do list for this command. Add work before you star
 
 4. Draft `spec.md` with these sections:
    - Overview
+   - Request lines — after Overview, the user's asks quoted word for word, numbered R1, R2, … (leave out instructions about running the session). Never narrow or drop one yourself: ask, and add the reply under it as `Answer (user, <date>): "…"`. Never edit a line; append later asks, and add an `Answer` under any line a later ask replaces.
    - What it should do
    - Assumptions & uncertainties (what you're assuming, what you couldn't verify, what might be wrong)
    - Constraints (if any)
