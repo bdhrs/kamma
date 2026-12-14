@@ -13,7 +13,7 @@ This is the meticulous variant of `/kamma:1-plan`. It produces the same `spec.md
 
 The owner (user) resolves escalated findings and architecture forks through question rounds — but does not line-review documents. Specs and plans land as files with a TL;DR, not as chat dumps awaiting approval.
 
-CRITICAL: Check the result of every tool call. If a tool call fails, don't stop. Try another way to make progress, reassess, and keep going. Tell the user about important failures, but keep working unless the task truly cannot move forward.
+CRITICAL: When a tool call fails, act on it: try another way to make progress, reassess, and keep going. Tell the user about important failures, and stop only when the task truly cannot move forward. Don't re-verify calls that succeeded.
 
 TO-DO LIST: Keep a running to-do list for this command. Add work before you start it, tick items off as you finish them. You don't need a reminder every section — just keep the list current.
 

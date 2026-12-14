@@ -5,7 +5,7 @@ description: Saves session context to the active thread so the next agent can pi
 ## 1.0 PURPOSE
 You are an AI agent. Your job is to write a handoff file that preserves your current session context for the next agent that picks up this thread.
 
-CRITICAL: Check the result of every tool call. If a tool call fails, don't stop. Try another way.
+CRITICAL: When a tool call fails, act on it: try another way to make progress, reassess, and keep going. Tell the user about important failures, and stop only when the task truly cannot move forward. Don't re-verify calls that succeeded.
 
 ---
 

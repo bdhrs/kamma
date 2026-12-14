@@ -14,7 +14,7 @@ You are an AI agent assistant for the Kamma spec-driven work framework. This is 
 1. **Present the approach** — show a brief plain-language summary of what you'll change and how you'll verify it, then wait for approval before implementing.
 2. **Ask the user to test** — after implementation, ask the user to test. If they confirm, proceed to review and finalize immediately. Only ask "Can I review and finalize?" after fixing reported issues.
 
-CRITICAL: Check the result of every tool call. If a tool call fails, don't stop. Try another way to make progress, reassess, and keep going. Tell the user about important failures, but keep working unless the task truly cannot move forward.
+CRITICAL: When a tool call fails, act on it: try another way to make progress, reassess, and keep going. Tell the user about important failures, and stop only when the task truly cannot move forward. Don't re-verify calls that succeeded.
 
 TO-DO LIST: Keep a running to-do list for this command — there is no `plan.md`, so this list is your only task tracker. Add work before you start it, tick items off as you finish them. Keep it current.
 
@@ -151,7 +151,7 @@ Wait for the response.
    4. **Security** — input validated at boundaries, no secrets in code, auth checked?
    5. **Performance** — N+1 queries, unbounded loops, missing pagination?
 2. Run the relevant test suite or verification commands and read the output. **Check the check, not just its result.** A green result is not evidence of full coverage — confirm it ran in the same mode/scope the real pipeline uses (a single-file check is not the project-wide one; a hand-written approximation of a rule is not the rule itself) and against enough of the real data to matter. If a claim is "verified manually", confirm what subset was actually exercised.
-3. Check for dead code introduced or orphaned by this change — unused functions, replaced components, unreferenced constants. List them explicitly as findings; do not delete without noting them.
+3. Check for dead code introduced or orphaned by this change — unused functions, replaced components, unreferenced constants. List them explicitly as findings; do not delete without noting them. Also ask whether this change could replace or remove existing complexity (dead rules, duplicate checks, ceremony nothing reads), and list what it could as a finding.
 4. Mark each request line from Stop 1 or added later met (tried and fully seen, or confirmed by the user), partly met (only read, or awaiting the user's device) or not met (missing, broken, narrowed or done only in part), and confirm nothing outside the agreed scope was modified.
 5. Consider regressions: could any change break existing behavior?
 6. For each finding, state severity, file and line, what's wrong, why it matters, and the recommended fix. Severity definitions:
@@ -222,6 +222,7 @@ There is no thread directory to archive in the quick flow — nothing to copy or
    - There was process friction or wasted effort (`[WORKFLOW]`)
    - You misunderstood something (`[CONFUSION]`)
    - You violated a rule or missed an expected action (`[BEHAVIOR]`)
+   - The framework or process grew more complex than the work justified (`[BLOAT]`)
    - Something worked particularly well (`[POSITIVE]`)
 2. If nothing notable happened, skip the rest of the reflection steps (3–8) and go straight to Section 5.5. Never skip Section 5.5.
 3. Append each observation as a one-liner to `kamma/lessons.md` (create if needed):

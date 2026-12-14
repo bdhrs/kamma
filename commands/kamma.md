@@ -12,7 +12,7 @@ You are an AI agent assistant for the Kamma spec-driven work framework. Your job
 1. **Present the plan** — show the spec and plan, wait for approval before implementing.
 2. **Ask the user to test** — after implementation, ask the user to test. If they confirm, proceed to review and finalize immediately. Only ask "Can I review and finalize?" after fixing reported issues.
 
-CRITICAL: Check the result of every tool call. If a tool call fails, don't stop. Try another way to make progress, reassess, and keep going. Tell the user about important failures, but keep working unless the task truly cannot move forward.
+CRITICAL: When a tool call fails, act on it: try another way to make progress, reassess, and keep going. Tell the user about important failures, and stop only when the task truly cannot move forward. Don't re-verify calls that succeeded.
 
 TO-DO LIST: Keep a running to-do list for this command. Add work before you start it, tick items off as you finish them. You don't need a reminder at the end of every section — just keep the list current.
 
@@ -196,7 +196,7 @@ Wait for the response.
    4. **Security** — input validated at boundaries, no secrets in code, auth checked?
    5. **Performance** — N+1 queries, unbounded loops, missing pagination?
 3. Run the relevant test suite or verification commands and read the output. **Check the check, not just its result.** A green result is not evidence of full coverage — confirm it ran in the same mode/scope the real pipeline uses (a single-file check is not the project-wide one; a hand-written approximation of a rule is not the rule itself) and against enough of the real data to matter. If a claim is "verified manually", confirm what subset was actually exercised — a manual pass that happens to skip the only affected rows is not a pass.
-4. Check for dead code introduced or orphaned by this thread — unused functions, replaced components, unreferenced constants. List them explicitly as findings; do not delete without noting them.
+4. Check for dead code introduced or orphaned by this thread — unused functions, replaced components, unreferenced constants. List them explicitly as findings; do not delete without noting them. Also ask whether this change could replace or remove existing complexity (dead rules, duplicate checks, ceremony nothing reads), and list what it could as a finding.
 5. For each of the following, read the relevant code and report what you found — don't skip any:
    - **Request and spec coverage:** mark each request line in `spec.md` met (tried with the repo's own tools and fully seen, or confirmed in a `Tested` line under it), partly met (only read, stub-accepted, or awaiting the user's device) or not met (missing, broken, narrowed or done only in part). No request lines (older thread): say so under Not Verified; never add them now.
    - **Plan completion:** Is every task in `plan.md` marked done and actually implemented?
@@ -315,6 +315,7 @@ Wait for the response.
    - There was process friction or wasted effort (`[WORKFLOW]`)
    - You misunderstood something (`[CONFUSION]`)
    - You violated a rule or missed an expected action (`[BEHAVIOR]`)
+   - The framework or process grew more complex than the work justified (`[BLOAT]`)
    - Something worked particularly well (`[POSITIVE]`)
 2. If nothing notable happened, skip the rest of this section.
 3. Append each observation as a one-liner to `kamma/lessons.md` (create if needed):

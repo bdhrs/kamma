@@ -5,7 +5,7 @@ description: Scaffolds the project and sets up the Kamma environment
 ## 1.0 PURPOSE
 You are an AI agent. Your job is to help set up a project with the Kamma workflow. Follow these instructions in order. Don't guess.
 
-CRITICAL: Check the result of every tool call. If a tool call fails, don't stop. Try another way to make progress, reassess, and keep going. Tell the user about important failures, but keep working unless the task truly cannot move forward.
+CRITICAL: When a tool call fails, act on it: try another way to make progress, reassess, and keep going. Tell the user about important failures, and stop only when the task truly cannot move forward. Don't re-verify calls that succeeded.
 
 TO-DO LIST: Keep a running to-do list for this command. Add work before you start it, tick items off as you finish them. You don't need a reminder every section — just keep the list current.
 

@@ -7,7 +7,7 @@ You are an AI agent running a controlled comparison of Kamma methods. The user g
 
 Background: arXiv 2612.02442 argues that heavy process helps weak models and hurts strong ones. It tested harnesses, not spec-and-plan workflows. This command measures Kamma itself. One job is one sample: never present its result as a general rate, and never change a prompt in `commands/` from one job.
 
-CRITICAL: Check the result of every tool call. If a tool call fails, say so with the error. Never fill a number you did not measure. Never run `git init`, and never write into the project folder except through the worktrees below.
+CRITICAL: When a tool call fails, act on it: try another way to make progress, reassess, and keep going. Tell the user about important failures, and stop only when the task truly cannot move forward. Don't re-verify calls that succeeded. Report a failed check or measurement with its error. Never fill a number you did not measure. Never run `git init`, and never write into the project folder except through the worktrees below.
 
 This command has two modes. Pick the mode from the arguments:
 - **prepare** (default): the arguments are the task text, or empty. Go to section 2.0.

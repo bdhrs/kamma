@@ -9,7 +9,7 @@ Division of labour with finalize:
 - `/kamma:4-finalize` reflect → repo-local + immediate; it owns the **agent files** (local and global).
 - `kamma-improve` → systemic + cross-repo; it owns the one thing finalize cannot reach: the **kamma framework prompts/skill**.
 
-CRITICAL: Check the result of every tool call. If one fails, don't stop — try another way, reassess, and keep going. Tell the user about important failures.
+CRITICAL: When a tool call fails, act on it: try another way to make progress, reassess, and keep going. Tell the user about important failures, and stop only when the task truly cannot move forward. Don't re-verify calls that succeeded.
 
 TO-DO LIST: Keep a running to-do list for this command. Add work before you start it, tick items off as you finish.
 
@@ -49,6 +49,7 @@ Create a working file `<KAMMA>/kamma/improve-triage-<YYYYMMDD>.md` (use today's 
 - Look up its watermark in `improve.md`'s `## Sources` section: the date through which this source was last processed. Ingest every lesson dated **on or after** that watermark (all lines for a new source). Re-reading the watermark day is deliberate — the dedup in Phase 6 drops anything already recorded, so a lesson appended later on the same day is never lost. (Same-day lessons that were filtered as noise carry no backlog evidence and are simply re-evaluated each run — idempotent and harmless.)
 - Append each new line to the working file as: `<repo> <date> [TAG] <text>`.
 - `[POSITIVE]` lines go under a `## Working well` heading — they are preserve-signals, not issues.
+- `[BLOAT]` lines go under a `## Prune candidates` heading — each says a rule or process grew more complex than the work justified. They are removal signals: Phase 5 turns a recurring cluster into a removal or simplification, never a new rule.
 
 Never hold extraction results only in context — write them to the working file as you go. If there are no new lessons across all sources, report "no new lessons since last run", show the current top 5 from `improve.md` (Phase 7), and stop.
 
@@ -61,8 +62,9 @@ This phase is the whole point — be rigorous.
 2. **Rank** clusters by frequency × recency: a recent cluster outweighs an older one of equal count. Staleness check: if a cluster targets a framework area that was since rewritten (`git -C <KAMMA> log --oneline` of the relevant file), drop or down-rank it.
 3. **Dedup against what already exists — before proposing anything.** For each systemic cluster, grep the kamma prompts (`<KAMMA>/commands/*.md`, `skills/kamma/SKILL.md`, `templates/`) and the global agent file (read-only):
    - **Not present anywhere** → propose adding it to the right framework file.
-   - **Already a framework rule but still recurring** → the fix is **escalation, not duplication**: make it unmissable (promote to a bold standalone bullet, add a hard gate or checklist item, move it earlier). Cite the recurrence as the evidence. (This is the lesson that a buried rule keeps getting violated.)
+   - **Already a framework rule but still recurring** → first ask whether the rule itself is the problem: outdated (its area was rewritten, or a stronger model tier no longer needs it — check `git -C <KAMMA> log` of the file), redundant (another rule or a hook already covers it), or over-grown (too long to be followed). If so, propose **removal, merge, or simplification** and say what it replaces. Only when the rule is sound and merely buried is the fix **escalation, not duplication**: make it unmissable (promote to a bold standalone bullet, add a hard gate or checklist item, move it earlier). Cite the recurrence as the evidence. (This is the lesson that a buried rule keeps getting violated.)
    - **Already only a global agent rule (not in the framework)** → out of scope to write; record it as an agent-rule suggestion in Phase 6.
+4. **Every proposed addition names what it replaces or simplifies** — the existing rule it merges, shortens, or makes redundant. If it replaces nothing, say so and justify the net growth. Prefer rewriting or moving a rule over adding another paragraph. A `[BLOAT]` cluster (≥2 repos or ≥3 times) is a prune candidate: propose the removal or simplification as a FRAMEWORK item in Phase 6.
 
 ---
 
@@ -80,7 +82,7 @@ Merge each cluster into `improve.md`:
 Every Remaining issue carries an evidence line `(seen in N: <repo>@<date>, …)` (list at most 5, then `+K more`). Severity guide: High = wrong work reaches the user or a phase can't complete; Medium = recurring friction/wasted effort; Low = cosmetic or rare.
 
 Backlog structure (create sections that don't exist):
-- `## Done` — table of resolved issues.
+- `## Done` — table of resolved issues. Removals and simplifications get rows too (tag them `REMOVAL`), so the table shows what the framework dropped as well as what it added.
 - `## Remaining — prioritized` — High / Medium / Low subsections.
 - `## Working well — preserve` — `[POSITIVE]` patterns worth protecting.
 - `## Sources` — the watermark, one line per source repo: `<repo>: processed through <date>`. This is how processed vs unprocessed is tracked; source `lessons.md` files are never modified.
@@ -93,19 +95,19 @@ Rank Remaining by severity, then recency-weighted frequency, tie-break toward qu
 
 | # | Issue | Target | Severity | Seen | Why now |
 
-Below it, report in one or two lines: sources scanned, new lessons, new issues, regressions. Then ask the user to pick one (native question tool; top 4 as options with "Why now" as the description, the rest reachable via Other).
+Below it, report in one or two lines: sources scanned, new lessons, new issues, regressions, and the `commands/` line count (`wc -l <KAMMA>/commands/*.md`) against the last count in `## Notes for next session` (if none is recorded yet, say so and establish the baseline), with a one-clause verdict: grew, shrank, or flat, and whether the growth is justified by what was added. Then ask the user to pick one (native question tool; top 4 as options with "Why now" as the description, the rest reachable via Other).
 
 Work the chosen issue:
-- **FRAMEWORK** → apply the fix to the source file under `<KAMMA>/`. Keep the addition minimal; escalate rather than duplicate. Then remind the user to run `just sync` to propagate.
+- **FRAMEWORK** → apply the fix to the source file under `<KAMMA>/`. Keep the change minimal: remove or simplify before you rewrite, rewrite before you escalate, escalate before you add. Then remind the user to run `just sync` to propagate.
 - **AGENT-SUGGESTION / NEEDS** → there is nothing to write in the framework; present the recommendation for the user to act on (or to feed to finalize).
 
 ---
 
 ## 8.0 CLOSE THE LOOP (automatic — don't wait to be asked)
 As soon as the fix is applied, before reporting completion:
-1. Move the issue from Remaining to the `## Done` table with the date, the target file, and a one-line summary. If only part was fixed, leave the residue as a new numbered Remaining issue with its original evidence.
+1. Move the issue from Remaining to the `## Done` table with the date, the target file, and a one-line summary. Mark removals and simplifications `REMOVAL`. If only part was fixed, leave the residue as a new numbered Remaining issue with its original evidence.
 2. Advance each processed source's watermark in `## Sources` to the newest lesson date seen for that source.
-3. Update `## Notes for next session` if the picture changed.
+3. Update `## Notes for next session`: record today's `commands/` line count there, and anything else that changed.
 4. Delete the `improve-triage-*.md` working file.
 
 Never end with the fixed issue still under Remaining. Finish with a ready-to-use commit block (do NOT run git — the user commits):

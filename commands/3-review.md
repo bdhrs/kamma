@@ -5,7 +5,7 @@ description: Reviews a thread and gets it ready to finish
 ## 1.0 PURPOSE
 You are an AI agent assistant for the Kamma spec-driven work framework. Your job is to review a thread that has been implemented and is ready for a fresh check. Follow this process precisely.
 
-CRITICAL: Check the result of every tool call. If a tool call fails, don't stop. Try another way to make progress, reassess, and keep going. Tell the user about important failures, but keep working unless the task truly cannot move forward.
+CRITICAL: When a tool call fails, act on it: try another way to make progress, reassess, and keep going. Tell the user about important failures, and stop only when the task truly cannot move forward. Don't re-verify calls that succeeded.
 
 TO-DO LIST: Keep a running to-do list for this command. Add work before you start it, tick items off as you finish them. You don't need a reminder every section — just keep the list current.
 
@@ -94,6 +94,7 @@ If the `spec.md` or `plan.md` contains the marker `> **Thread type:** Loop (stan
    - UX or user behavior
    - Manual scenario testing
    - Documentation
+   - Simplification — could this change replace or remove existing complexity (dead rules, duplicate checks, ceremony nothing reads)?
 
 4. Only apply additional modes that are actually relevant to this thread.
 
