@@ -570,11 +570,10 @@ def get_targets(create: bool) -> list[Target]:
         ]
 
 
-# Old command names to clean up for the tools below. Do not add newer commands:
-# a file with such a name there is the user's own.
+# Commands sync wrote for both tools below. Do not add newer commands: a file with
+# such a name there is the user's own.
 OLD_NAMES = (
-    "0-setup 1-plan 1-plan-egm 2-do 3-review 4-finalize 5-status "
-    "eval handoff improve kamma loop one-shot quick status"
+    "0-setup 1-plan 1-plan-egm 2-do 3-review 4-finalize eval handoff improve loop quick"
 ).split()
 
 # What sync wrote for tools it no longer supports, per folder under the home.
@@ -584,12 +583,19 @@ REMOVED_TARGETS = {
         *(f"skills/kamma-{name}/SKILL.md" for name in OLD_NAMES),
         "skills/kamma-0-setup/templates/workflow.md",
         "prompts/kamma.md",
-        *(f"prompts/kamma-{name}.md" for name in OLD_NAMES),
+        # Sync stopped writing Pi prompts before these two commands existed.
+        *(
+            f"prompts/kamma-{name}.md"
+            for name in OLD_NAMES
+            if name not in ("1-plan-egm", "eval")
+        ),
     ],
     ".qwen/extensions/kamma": [
         "qwen-extension.json",
         "QWEN.md",
         *(f"commands/kamma/{name}.toml" for name in OLD_NAMES),
+        "commands/kamma/5-status.toml",
+        "commands/kamma/kamma.toml",
         "templates/workflow.md",
     ],
 }

@@ -20,12 +20,26 @@ QWEN_OURS = [
     ".qwen/extensions/kamma/qwen-extension.json",
     ".qwen/extensions/kamma/QWEN.md",
     ".qwen/extensions/kamma/commands/kamma/kamma.toml",
+    ".qwen/extensions/kamma/commands/kamma/5-status.toml",
     ".qwen/extensions/kamma/templates/workflow.md",
 ]
 USERS = [
     ".pi/agent/skills/kamma-2-do/notes.txt",
     ".pi/agent/skills/humanizer/SKILL.md",
     ".pi/agent/prompts/other.md",
+    # Sync never wrote these names for the tool they sit under.
+    ".pi/agent/prompts/kamma-kamma.md",
+    ".pi/agent/prompts/kamma-status.md",
+    ".pi/agent/prompts/kamma-1-plan-egm.md",
+    ".pi/agent/prompts/kamma-eval.md",
+    ".pi/agent/prompts/kamma-one-shot.md",
+    ".pi/agent/prompts/kamma-5-status.md",
+    ".pi/agent/skills/kamma-kamma/SKILL.md",
+    ".pi/agent/skills/kamma-status/SKILL.md",
+    ".pi/agent/skills/kamma-one-shot/SKILL.md",
+    ".pi/agent/skills/kamma-5-status/SKILL.md",
+    ".qwen/extensions/kamma/commands/kamma/status.toml",
+    ".qwen/extensions/kamma/commands/kamma/one-shot.toml",
     ".qwen/extensions/kamma/commands/kamma/notes.txt",
     ".qwen/QWEN.md",
 ]
